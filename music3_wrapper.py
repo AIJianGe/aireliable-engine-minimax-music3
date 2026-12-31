@@ -334,6 +334,11 @@ class MiniMaxMusic3Wrapper:
         except ImportError:
             pass
 
+        # 归还已释放的宿主内存：加载峰值约 33GB（26.5GB 权重先入内存再转 GPU），
+        # 仅 gc + empty_cache 后进程仍可能保留十几 GB 工作集，导致平台下一次
+        # RAM 闸门（需 ≥ ram_required_gb≈32GB 可用内存）不放行。
+        _trim_process_memory()
+
     # ============ 推理 ============
 
     def generate(
@@ -448,6 +453,46 @@ class MiniMaxMusic3Wrapper:
         except ImportError:
             pass
         return 0
+
+
+def _trim_process_memory() -> None:
+    """把已释放的堆内存尽量归还操作系统（卸载后释放工作集）。
+
+    - Windows：``SetProcessWorkingSetSize(-1, -1)`` + ``psapi.EmptyWorkingSet``
+    - POSIX：``libc.malloc_trim(0)``
+    失败仅记录 debug 日志，不影响卸载流程。
+    """
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            handle = kernel32.GetCurrentProcess()
+            kernel32.SetProcessWorkingSetSize.argtypes = [
+                wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t,
+            ]
+            kernel32.SetProcessWorkingSetSize.restype = wintypes.BOOL
+            ok = kernel32.SetProcessWorkingSetSize(
+                handle, ctypes.c_size_t(-1), ctypes.c_size_t(-1),
+            )
+            if not ok:
+                logger.debug("SetProcessWorkingSetSize 返回失败: %s", ctypes.get_last_error())
+            try:
+                psapi = ctypes.WinDLL("psapi", use_last_error=True)
+                psapi.EmptyWorkingSet.argtypes = [wintypes.HANDLE]
+                psapi.EmptyWorkingSet.restype = wintypes.BOOL
+                psapi.EmptyWorkingSet(handle)
+            except Exception as e:  # pragma: no cover - 平台差异
+                logger.debug("EmptyWorkingSet 不可用: %s", e)
+        else:
+            import ctypes
+
+            libc = ctypes.CDLL("libc.so.6")
+            libc.malloc_trim(0)
+    except Exception as e:  # pragma: no cover - 平台差异
+        logger.debug("释放进程工作集失败（忽略）: %s", e)
 
 
 def _to_numpy(audio: Any) -> np.ndarray:

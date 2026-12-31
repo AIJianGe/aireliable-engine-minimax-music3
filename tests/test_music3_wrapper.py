@@ -96,6 +96,25 @@ class TestStateAndErrors:
         assert out.dtype == np.float32
 
 
+class TestProcessMemoryTrim:
+    def test_trim_does_not_raise(self):
+        from engines.minimax_music3_7b3e9d21.music3_wrapper import _trim_process_memory
+
+        _trim_process_memory()
+
+    def test_unload_calls_trim(self, tmp_path: Path, monkeypatch):
+        from engines.minimax_music3_7b3e9d21 import music3_wrapper as mw
+
+        called = []
+        monkeypatch.setattr(mw, "_trim_process_memory", lambda: called.append(True))
+        w = _make_wrapper(tmp_path)
+        w._pipe = object()  # 触发实际卸载分支
+        w._loaded_variant = "MiniMax/MiniMax-Music3"
+        w.unload()
+        assert called == [True]
+        assert w._pipe is None
+
+
 class TestGenerateInstrumental:
     """纯音乐（歌词为空）时以 `[Instrumental]` 占位，满足上游非空校验。"""
 
