@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MiniMax-Music3 音乐生成引擎</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>MiniMax-Music3 <span class="sub">音乐生成引擎</span></h1>
+  <div class="engine-state">
+    <span id="state-badge" class="badge">未连接</span>
+    <span id="state-detail" class="state-detail">—</span>
+    <button id="btn-refresh-status" class="btn btn-ghost" title="刷新引擎状态">刷新</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ============ 左列：创作输入 + 参数 ============ -->
+  <div class="left-col">
+
+    <!-- ◆ 歌词编辑区 -->
+    <section class="panel panel-lyrics" id="panel-lyrics">
+      <div class="panel-head">
+        <h2>📝 歌词</h2>
+        <div class="panel-tools">
+          <label class="btn btn-ghost btn-sm" title="导入 .txt 歌词文件">
+            导入 txt
+            <input type="file" id="lyrics-file-input" accept=".txt,text/plain" hidden>
+          </label>
+          <button id="btn-clear-lyrics" class="btn btn-ghost btn-sm">清空</button>
+        </div>
+      </div>
+
+      <div class="tag-bar" id="lyrics-tags">
+        <button class="tag-btn" data-tag="[Intro]">Intro</button>
+        <button class="tag-btn" data-tag="[Verse]">Verse</button>
+        <button class="tag-btn" data-tag="[Pre-Chorus]">Pre-Chorus</button>
+        <button class="tag-btn" data-tag="[Chorus]">Chorus</button>
+        <button class="tag-btn" data-tag="[Post-Chorus]">Post-Chorus</button>
+        <button class="tag-btn" data-tag="[Bridge]">Bridge</button>
+        <button class="tag-btn" data-tag="[Instrumental]">Instrumental</button>
+        <button class="tag-btn" data-tag="[Solo]">Solo</button>
+        <button class="tag-btn" data-tag="[Outro]">Outro</button>
+      </div>
+
+      <textarea id="lyrics-input" rows="9"
+        placeholder="[Verse]&#10;Morning light filtering through the pine&#10;Every quiet street is yours and mine&#10;[Chorus]&#10;Softly the world begins to breathe"></textarea>
+
+      <div class="field-foot">
+        <span class="hint" id="lyrics-count">0 字符 · 约 0 token（上限 5000 token）</span>
+        <span class="hint">纯音乐请打开下方「纯音乐」开关</span>
+      </div>
+    </section>
+
+    <!-- ◆ 曲风描述区 -->
+    <section class="panel panel-style" id="panel-style">
+      <div class="panel-head">
+        <h2>🎼 曲风描述</h2>
+        <div class="panel-tools">
+          <button id="btn-enhance" class="btn btn-secondary btn-sm" title="用本地词库扩写为 Structured Caption 三段式">一键扩写</button>
+        </div>
+      </div>
+
+      <textarea id="style-input" rows="5"
+        placeholder="例：温暖的原声流行，96 BPM，女声主唱，木吉他与钢琴，副歌加入鼓和贝斯，适合夜晚聆听"></textarea>
+      <div class="field-foot">
+        <span class="hint">支持自然语言或官方 Structured Caption（Global Metadata / Vocal Details / Arrangement）</span>
+        <span class="hint" id="style-count">0 字符</span>
+      </div>
+
+      <details class="advanced" id="style-form">
+        <summary>▸ 结构化曲风表单（可选，自动拼装 Caption）</summary>
+        <div class="adv-grid">
+          <div class="field">
+            <label for="f-genre">流派 Genre</label>
+            <input id="f-genre" type="text" list="genre-list" placeholder="pop / 流行 / rock / folk / jazz / 电子">
+            <datalist id="genre-list">
+              <option value="pop">流行 pop</option>
+              <option value="rock">摇滚 rock</option>
+              <option value="folk">民谣 folk</option>
+              <option value="jazz">爵士 jazz</option>
+              <option value="electronic">电子 electronic</option>
+              <option value="hip-hop">说唱 hip-hop</option>
+              <option value="classical">古典 classical</option>
+              <option value="country">乡村 country</option>
+              <option value="R&amp;B">节奏布鲁斯 R&amp;B</option>
+              <option value="lo-fi">低保真 lo-fi</option>
+              <option value="city pop">城市流行 city pop</option>
+              <option value="古风">古风/国风</option>
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="f-bpm">BPM</label>
+            <input id="f-bpm" type="number" min="40" max="240" placeholder="如 96">
+          </div>
+          <div class="field">
+            <label for="f-key">调性 Key</label>
+            <input id="f-key" type="text" placeholder="如 C major / A minor">
+          </div>
+          <div class="field">
+            <label for="f-mood">情绪 Mood</label>
+            <input id="f-mood" type="text" list="mood-list" placeholder="治愈 / 伤感 / 热血 / 浪漫">
+            <datalist id="mood-list">
+              <option value="开心">开心 happy</option>
+              <option value="伤感">伤感 sad</option>
+              <option value="治愈">治愈 healing</option>
+              <option value="热血">热血 energetic</option>
+              <option value="浪漫">浪漫 romantic</option>
+              <option value="梦幻">梦幻 dreamy</option>
+              <option value="怀旧">怀旧 nostalgic</option>
+              <option value="暗黑">暗黑 dark</option>
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="f-vocal">人声 Vocal</label>
+            <input id="f-vocal" type="text" list="vocal-list" placeholder="女声 / 男声 / 对唱 / 童声">
+            <datalist id="vocal-list">
+              <option value="女声">女声 female</option>
+              <option value="男声">男声 male</option>
+              <option value="童声">童声 child</option>
+              <option value="对唱">对唱 duet</option>
+              <option value="合唱">合唱 choir</option>
+              <option value="说唱">说唱 rap</option>
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="f-instruments">乐器 Instruments</label>
+            <input id="f-instruments" type="text" placeholder="钢琴, 吉他, 鼓, 贝斯, 弦乐">
+          </div>
+          <div class="field">
+            <label for="f-scene">场景 Scene</label>
+            <input id="f-scene" type="text" list="scene-list" placeholder="夜晚 / 雨天 / 海边 / 公路旅行">
+            <datalist id="scene-list">
+              <option value="夜晚">夜晚 night</option>
+              <option value="清晨">清晨 sunrise</option>
+              <option value="雨天">雨天 rain</option>
+              <option value="海边">海边 sea</option>
+              <option value="公路旅行">公路旅行 road trip</option>
+              <option value="咖啡馆">咖啡馆 cafe</option>
+            </datalist>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button id="btn-assemble" class="btn btn-ghost btn-sm" title="把表单字段拼装为结构化描述并写入曲风描述">拼装为描述</button>
+          <button id="btn-assemble-enhance" class="btn btn-secondary btn-sm">拼装并扩写</button>
+        </div>
+      </details>
+    </section>
+
+    <!-- ◆ 参数区 -->
+    <section class="panel panel-params" id="panel-params">
+      <h2>🎛 生成参数</h2>
+
+      <div class="field-row">
+        <label for="variant-select">模型</label>
+        <select id="variant-select">
+          <option value="">自动（默认模型）</option>
+        </select>
+        <button id="btn-load" class="btn btn-secondary btn-sm">加载</button>
+        <button id="btn-unload" class="btn btn-danger btn-sm">卸载</button>
+      </div>
+
+      <div class="field">
+        <label for="duration-slider">目标时长 <span class="val" id="duration-val">60s</span></label>
+        <input type="range" id="duration-slider" min="15" max="300" step="5" value="60">
+        <div class="quick-row" id="duration-quick">
+          <button class="quick-btn" data-duration="30">30s</button>
+          <button class="quick-btn active" data-duration="60">60s</button>
+          <button class="quick-btn" data-duration="120">120s</button>
+          <button class="quick-btn" data-duration="180">180s</button>
+          <button class="quick-btn" data-duration="300">300s</button>
+        </div>
+        <span class="hint" id="duration-hint">满血显存档最长 300s；lowvram 档建议 ≤120s</span>
+      </div>
+
+      <div class="field-row">
+        <label class="switch">
+          <input type="checkbox" id="instrumental-toggle">
+          <span>纯音乐（Instrumental，无人声）</span>
+        </label>
+      </div>
+
+      <div class="adv-grid">
+        <div class="field">
+          <label for="seed-input">随机种子 seed</label>
+          <input id="seed-input" type="number" min="-1" value="-1" placeholder="-1 = 随机">
+          <span class="hint">-1 随机；同 seed 可复现，批量候选自动 +1</span>
+        </div>
+        <div class="field">
+          <label for="num-outputs">候选数量</label>
+          <select id="num-outputs">
+            <option value="1">1 首</option>
+            <option value="2">2 首</option>
+            <option value="3">3 首</option>
+            <option value="4">4 首</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="scheme-select">显存档位</label>
+          <select id="scheme-select">
+            <option value="auto">自动（按显存）</option>
+            <option value="full">full · ≥24GB 常驻</option>
+            <option value="balanced">balanced · 16GB 卸载</option>
+            <option value="lowvram">lowvram · 12GB 低显存</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="format-select">输出格式</label>
+          <select id="format-select">
+            <option value="wav">wav（无损）</option>
+            <option value="flac">flac（无损压缩）</option>
+            <option value="mp3">mp3（压缩）</option>
+            <option value="ogg">ogg</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ 右列：生成结果 + 历史 ============ -->
+  <div class="right-col">
+    <section class="panel panel-result" id="panel-result">
+      <h2>🔊 生成结果</h2>
+
+      <div class="gen-bar">
+        <button id="btn-generate" class="btn btn-primary btn-large">生成音乐</button>
+        <div class="progress-wrap" id="progress-wrap" style="display:none">
+          <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+          <span class="progress-text" id="progress-text">准备中…</span>
+        </div>
+      </div>
+
+      <div class="error-box" id="error-box" style="display:none">
+        <button class="err-close" id="btn-error-close">×</button>
+        <pre id="error-text"></pre>
+      </div>
+
+      <div class="result-view" id="result-view">
+        <p class="placeholder">填好左侧歌词与曲风描述后点击「生成音乐」，结果会显示在这里 🎵</p>
+      </div>
+      <div class="result-meta" id="result-meta"></div>
+    </section>
+
+    <section class="panel panel-history" id="panel-history">
+      <div class="panel-head">
+        <h2>🕘 生成历史</h2>
+        <div class="panel-tools">
+          <button id="btn-clear-history" class="btn btn-ghost btn-sm">清空历史</button>
+        </div>
+      </div>
+      <div id="history-list" class="history-list">
+        <p class="placeholder">暂无历史记录（最多保留最近 20 条，存于本机浏览器）</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- 许可展示（D104-8：商业界面必须显著展示 “MiniMax-Music3” 与社区许可说明） -->
+<footer class="license-bar" id="license-bar">
+  <div class="license-inner">
+    <strong>MiniMax-Music3</strong> · 权重适用
+    <a href="https://huggingface.co/MiniMaxAI/MiniMax-Music3/blob/main/LICENSE" target="_blank" rel="noopener">《MiniMax-Music3 Community License》</a>
+    · 商业产品/服务界面必须显著展示 “MiniMax-Music3”
+    · 年营收超过 2000 万美元需取得 MiniMax 书面授权
+    · 对外提供生成服务须落实内容安全与防侵权护栏（Acceptable Use Policy）
+  </div>
+</footer>
+
+<!-- 模型清单（SDK 共享组件：GET /models） -->
+<section id="model-inventory-wrap" class="model-inventory-wrap">
+  <div id="sdk-model-inventory"></div>
+</section>
+<script src="/sdk/model-inventory.js?v=0.5.0"></script>
+<script src="app.js"></script>
+</body>
+</html>

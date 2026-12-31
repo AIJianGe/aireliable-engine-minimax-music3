@@ -1,0 +1,48 @@
+# 开源引擎中心展示元数据（任务 80 / T4.1；任务 104 / T104-6.1）
+schema: 1
+engine_id: minimax_music3_7b3e9d21
+
+name:
+  zh: "MiniMax Music 3 音乐生成"
+  en: "MiniMax Music 3"
+
+description:
+  zh: "MiniMax Music 3 音乐引擎：歌词 + 曲风描述生成完整歌曲或纯音乐，44.1kHz 立体声，最长 5 分钟，支持三档显存。"
+  en: "MiniMax Music 3 music engine: full songs or instrumentals from lyrics and a style prompt, 44.1 kHz stereo, up to 5 minutes, with three VRAM tiers."
+
+category: music
+tags:
+  - music-generation
+  - lyrics
+  - instrumental
+
+repository:
+  github: AIJianGe/aireliable-engine-minimax-music3
+  gitee: AIJianGe/aireliable-engine-minimax-music3
+
+cover: catalog/covers/minimax_music3_7b3e9d21.webp
+
+requirements:
+  python: ">=3.10,<3.13"
+  torch: ">=2.11.0"
+  gpu: required
+
+license: MiniMax-Music3 Community License
+
+description_long:
+  zh: |-
+    MiniMax Music 3 是端到端歌曲生成引擎：输入歌词（支持 [Verse] / [Chorus] / [Bridge] 等段落标签）与一句曲风描述，即可产出带人声与伴奏的完整歌曲，也可以纯音乐模式直接生成器乐作品。
+
+    曲风描述既可以用一句自然语言直接写，也可以在 WebUI 的结构化表单里选择流派、BPM、调性、情绪、人声、乐器与场景后一键拼装并扩写为结构化 Caption——上游模型对结构化描述的生歌效果明显更稳定。歌词支持 txt 导入、段落标签快捷插入与 token 上限提示；单次可生成 1–4 个候选并试听对比，历史记录可恢复参数或用同一 seed 复现。
+
+    输出统一为 44.1kHz 立体声，最长 5 分钟。同一份权重提供三档显存方案：full（≥24GB 全额常驻，速度最快）、balanced（16GB 组件级 CPU offload）、lowvram（12GB 分组卸载，速度明显变慢，建议较短时长）。
+
+    权重适用《MiniMax-Music3 Community License》：商业产品/服务界面必须显著展示 “MiniMax-Music3”，年营收超过 2000 万美元需取得 MiniMax 书面授权，对外提供生成服务须落实内容安全与防侵权护栏。需要 NVIDIA GPU、torch >= 2.11.0 与约 27GB 磁盘空间存放模型。
+  en: |-
+    MiniMax Music 3 is an end-to-end song-generation engine: feed it lyrics (with section tags such as [Verse], [Chorus] and [Bridge]) plus a one-line style prompt and it returns a complete song with vocals and accompaniment, or switch to instrumental mode for pure music.
+
+    The style prompt can be a plain sentence, or assembled in the WebUI's structured form (genre, BPM, key, mood, vocal, instruments, scene) and expanded into a structured caption in one click — upstream output is noticeably more stable with structured captions. Lyrics support txt import, quick section-tag insertion and a token-limit hint; each run can produce 1–4 candidates for side-by-side listening, and history entries let you restore parameters or reproduce a take with the same seed.
+
+    Output is 44.1 kHz stereo, up to 5 minutes long. A single weight set offers three VRAM tiers: full (≥24 GB fully resident, fastest), balanced (16 GB component-level CPU offload) and lowvram (12 GB group offload, markedly slower, shorter durations recommended).
+
+    Weights are licensed under the MiniMax-Music3 Community License: commercial products and service UIs must prominently display “MiniMax-Music3”, entities with over USD 20 million annual revenue need written authorisation from MiniMax, and public generation services must implement content-safety and non-infringement safeguards. An NVIDIA GPU, torch >= 2.11.0 and about 27 GB of disk for the model are required.

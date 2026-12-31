@@ -1,0 +1,15 @@
+MiniMax Music 3 (minimax_music3_7b3e9d21)
+Copyright (c) 2026 AIReliable Team. All rights reserved.
+
+License: AIReliable Engine License 1.0（source-available，非 OSI 开源）
+Engine repository: 待发布
+Engine version: 1.0.0
+
+本引擎可能使用或按需下载以下第三方组件，其版权与许可归各自作者所有：
+
+- MiniMax-Music3 | License: MiniMax-Music3 Community License（运行界面需显著展示 “MiniMax-Music3”）
+- Qwen3-8B | License: Apache-2.0
+- Stable Audio | License: MIT
+- DAC | License: MIT
+
+权重与上游模型的完整许可条款见 https://huggingface.co/MiniMaxAI/MiniMax-Music3

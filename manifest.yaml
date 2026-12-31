@@ -1,0 +1,248 @@
+# ============================================================
+# MiniMax Music 3 音乐引擎 manifest（v1.0，任务 104）
+# ------------------------------------------------------------
+# - paradigm: integrated（全自定义模式，继承 CustomEngine）
+# - 模型布局：music/minimax_music3/base/（diffusers ModularPipeline 目录格式）
+# - 模型来源：MiniMaxAI/MiniMax-Music3（HF，镜像 hf-mirror.com）
+# - 仅下载 diffusers 组件表引用的 23 个文件（26.56GB），
+#   整仓其余 qwen_7B/ 与 flowmatching_vae.pth / dav.pth 不下载
+#   （清单依据见 ANALYSIS-TASKS/104-.../hf_file_manifest.md）
+# - 三档显存方案：full（≥24GB 常驻）/ balanced（16GB offload）/ lowvram（12GB group offload）
+# - 许可：权重为《MiniMax-Music3 Community License》（商业界面须展示 “MiniMax-Music3”）
+#
+# 字段规范详见 PR/development-guide.md §30 manifest.yaml v0.2 规范
+# 校验逻辑见 core/src/core/manifest_schema.py（SDK aireliable_engine.manifest）
+# ============================================================
+
+# ===== v0.1 必需字段 =====
+engine_id: minimax_music3_7b3e9d21
+engine_name: MiniMax Music 3
+engine_version: 1.0.0
+aireliable_compat: ">=0.0.16"
+uv_env_name: music-minimax3
+export_mode: source
+
+# ===== v0.1 可选字段 =====
+description: "MiniMax Music 3 音乐生成引擎（歌词 + 曲风描述 → 完整歌曲 / 纯音乐，44.1kHz 立体声，最长 5 分钟，支持三档显存）"
+
+# ===== v0.2 新增字段 =====
+engine_uid: aireliable://aijiange/music/minimax_music3_7b3e9d21
+paradigm: integrated
+sdk_version: ">=0.3.0"
+manifest_schema_version: "0.4"
+engine_api_version: "1"
+license: AIReliable Engine License 1.0
+
+# 作者信息（创建引擎的作者，不是第三方开源项目方）
+author:
+  name: AI剑歌
+  github: https://github.com/AIJianGe
+  license: AIReliable Engine License 1.0
+
+# 第三方开源引用（模型 / 底模许可声明）
+third_party_references:
+  - name: MiniMax-Music3
+    author: MiniMax
+    github: https://github.com/MiniMax-AI/MiniMax-Music3
+    website: https://huggingface.co/MiniMaxAI/MiniMax-Music3
+    license: MiniMax-Music3 Community License
+    description: 引擎核心音乐生成能力来自 MiniMax 开源的 MiniMax-Music3 模型（社区许可要求商业产品界面显著展示“MiniMax-Music3”）
+  - name: Qwen3-8B
+    author: Qwen
+    github: https://github.com/QwenLM/Qwen3
+    website: https://huggingface.co/Qwen/Qwen3-8B
+    license: Apache-2.0
+    description: MiniMax-Music3 的 8B Global LLM 底模（上游模型卡声明）
+  - name: Stable Audio
+    author: Stability AI
+    github: https://github.com/Stability-AI/stable-audio-tools
+    website: https://huggingface.co/stabilityai/stable-audio-open-1.0
+    license: MIT
+    description: 模型组件底模声明（上游模型卡列明）
+  - name: DAC
+    author: Descript
+    github: https://github.com/descriptinc/descript-audio-codec
+    website: https://github.com/descriptinc/descript-audio-codec
+    license: MIT
+    description: 声学码本解码器底模声明（上游模型卡列明）
+
+# 来源信息
+source:
+  type: github
+  github_repo: MiniMax-AI/MiniMax-Music3
+  branch: main
+
+# 升级信息（引擎独立仓库 releases；双平台推送/版本检测在阶段 6 T104-6.4 完善）
+upgrade:
+  check_url: https://api.github.com/repos/AIJianGe/aireliable-engine-minimax-music3/releases/latest
+  auto_check: true
+
+# 节点包依赖（integrated 范式不依赖节点包）
+node_packages: []
+
+# ============================================================
+# v0.2.5+ 引擎环境配置（env_config 块）
+# 供 EngineEnvManager 读取以决定是否检测 torch、默认 CUDA 版本等。
+#
+# 版本锁定结论（T104-0.6 / T104-2.4）：
+#   torch 2.11.0+cu128（含 sm_75 kernel）+ diffusers 0.40.0（含
+#   MiniMaxMusic3ModularPipeline）+ transformers 5.15.0 + accelerate 1.14.0
+#   + safetensors 0.8.0 + soundfile
+# ============================================================
+env_config:
+  requires_torch: true
+  torch_version_constraint: '>=2.11.0'
+  default_cuda_version: cu128
+  supported_cuda_versions:
+    - cu121
+    - cu124
+    - cu126
+    - cu128
+  requires_python: '>=3.10,<3.13'
+  notes: 'MiniMax Music 3 基于 torch + diffusers ModularPipeline 执行 GPU 音乐生成推理；Turing sm_75 需 fp16（torch wheel 须含 sm_75 kernel）'
+  # v0.2.12+ 引擎推荐版本组合：切换 torch 时优先使用此组合
+  recommended_versions:
+    torch: '2.11.0'
+    torchvision: '0.26.0'
+    torchaudio: '2.11.0'
+    reason: 'MiniMax Music 3 引擎环境（envs/music-minimax3）实测通过的稳定版本组合（torch 2.11.0+cu128 + diffusers 0.40.0 + transformers 5.15.0，Turing sm_75 已验证）'
+  # CPU offload 分级（与引擎显存档位 full / balanced / lowvram 对齐）
+  # 阈值必须与引擎 config.py 档位判定保持一致（阶段 3 T104-3.2 落地）
+  cpu_offload:
+    supported: true
+    default_level: auto
+    levels:
+      L0:
+        name: "全 GPU（full 档）"
+        description: "全部组件常驻 GPU，速度最快（≥24GB 显存）"
+        min_vram_gb: 24
+      L1:
+        name: "组件级 CPU offload（balanced 档）"
+        description: "大组件按需搬入 GPU，适配 16GB 显存"
+        min_vram_gb: 16
+      L2:
+        name: "分组 / 逐层卸载（lowvram 档）"
+        description: "language_model 等大组件组级卸载，适配 12GB 显存，速度明显变慢"
+        min_vram_gb: 12
+
+# ============================================================
+# v0.2.1 新增：models 块（模型分类规范化）
+#
+# 模型目录结构（diffusers ModularPipeline，单 variant × 三档 scheme）：
+#   models/music/minimax_music3/base/
+#     ├── modular_model_index.json      ← 标志文件（marker，整仓就绪判定）
+#     ├── config.json
+#     ├── condition_encoder/            ← 条件编码器（0.09GB）
+#     ├── language_model/               ← 8B Global LLM（4 分片，15.99GB）
+#     ├── rvq_depth_decoder/            ← 0.6B Local LLM（1.20GB）
+#     ├── transformer/                  ← Flow Matching（2 分片，9.06GB）
+#     ├── vocoder/                      ← 波形解码（44.1kHz 立体声，0.20GB）
+#     ├── scheduler/
+#     └── tokenizer/
+#
+# 三档 scheme 共用同一份权重（零重复下载），按显存选择加载策略。
+# ============================================================
+models:
+  # ===== 模型目录布局 =====
+  model_layout:
+    base: music/minimax_music3/
+
+  # ===== 默认 variant =====
+  default_variant: MiniMax/MiniMax-Music3
+
+  # ===== 模型变体列表 =====
+  # 注意：name 必须与引擎 model_scanner.py 的 _KNOWN_VARIANTS 完全一致
+  variants:
+    - name: MiniMax/MiniMax-Music3
+      alias: MiniMax-Music3
+      base_model: MiniMax-Music3
+      precision: fp16
+      loader: diffusers
+      vram_required: 24GB
+      path: music/minimax_music3/base
+      schemes: [full, balanced, lowvram]
+      model_file_ids:
+        - minimax-music3-full
+      uv_env: envs/music-minimax3
+      ram_required_gb: 32
+      disk_required_gb: 26.6
+      low_vram_note: "≥24GB 可全精度常驻；16GB 需 CPU offload（balanced）；12GB 需 group offload（lowvram，速度明显变慢，建议较短时长）"
+      description: "MiniMax-Music3 完整权重（44.1kHz 立体声，最长 5 分钟）"
+
+  # ===== 方案列表（三档显存，与 variant.schemes 双向关联） =====
+  schemes:
+    - id: full
+      name: 全精度常驻档（推荐，≥24GB）
+      description: "fp16 全组件常驻 GPU（Turing sm_75 用 fp16，Ampere+ 可用 bf16）。RTX 8000 48G 实测 30s 歌约 3.5 分钟（RTF≈7）、峰值显存约 22.8GB；最长 5 分钟"
+      vram_required: 24GB
+      precision: fp16
+      model_repo: MiniMaxAI/MiniMax-Music3
+      model_subdir: base
+    - id: balanced
+      name: 16GB 卸载档
+      description: "启用组件级 CPU offload（accelerate），面向 16GB 显存（RTX 4060 Ti 16G）；速度低于 full 档，生成时长建议 60–120s"
+      vram_required: 16GB
+      precision: fp16_offload
+      model_repo: MiniMaxAI/MiniMax-Music3
+      model_subdir: base
+    - id: lowvram
+      name: 12GB 低显存档
+      description: "language_model 组级/逐层卸载，面向 12GB 显存（RTX 3060 Ti 12G）；速度明显变慢，建议仅生成较短时长（60s 以内，实测见阶段 0/7）"
+      vram_required: 12GB
+      precision: fp16_group_offload
+      model_repo: MiniMaxAI/MiniMax-Music3
+      model_subdir: base
+
+  # ===== 模型文件清单（按 modular_model_index.json 组件表子集声明） =====
+  # 共 23 个文件 26.56GB（T104-0.1 hf_file_manifest.md 核验）；
+  # 不包含 qwen_7B/（17.21GB）与 flowmatching_vae.pth / dav.pth（9.84GB）。
+  # marker 整仓：平台下载器逐个下载 key_files，支持 HF 官方 / hf-mirror 镜像源。
+  model_files:
+    - id: minimax-music3-full
+      role: main
+      filename: modular_model_index.json
+      target_dir: music/minimax_music3/base
+      format: marker
+      required_for: [MiniMax/MiniMax-Music3]
+      source:
+        type: huggingface
+        repo_id: MiniMaxAI/MiniMax-Music3
+        url: https://huggingface.co/MiniMaxAI/MiniMax-Music3
+        mirror_url: https://hf-mirror.com/MiniMaxAI/MiniMax-Music3
+      key_files:
+        # 索引与顶层配置
+        - modular_model_index.json
+        - config.json
+        # condition_encoder
+        - condition_encoder/config.json
+        - condition_encoder/diffusion_pytorch_model.safetensors
+        # language_model（8B Global LLM，4 分片）
+        - language_model/config.json
+        - language_model/generation_config.json
+        - language_model/model.safetensors.index.json
+        - language_model/model-00001-of-00004.safetensors
+        - language_model/model-00002-of-00004.safetensors
+        - language_model/model-00003-of-00004.safetensors
+        - language_model/model-00004-of-00004.safetensors
+        # rvq_depth_decoder（0.6B Local LLM）
+        - rvq_depth_decoder/config.json
+        - rvq_depth_decoder/diffusion_pytorch_model.safetensors
+        # scheduler
+        - scheduler/scheduler_config.json
+        # tokenizer
+        - tokenizer/chat_template.jinja
+        - tokenizer/tokenizer.json
+        - tokenizer/tokenizer_config.json
+        # transformer（Flow Matching，2 分片 fp32 存储、加载时转 dtype）
+        - transformer/config.json
+        - transformer/diffusion_pytorch_model.safetensors.index.json
+        - transformer/diffusion_pytorch_model-00001-of-00002.safetensors
+        - transformer/diffusion_pytorch_model-00002-of-00002.safetensors
+        # vocoder（44.1kHz 立体声波形解码）
+        - vocoder/config.json
+        - vocoder/diffusion_pytorch_model.safetensors
+      description: "MiniMax-Music3 diffusers ModularPipeline 推理权重子集（23 文件，26.56GB；不含 qwen_7B/ 与 flowmatching_vae.pth/dav.pth）"
+
+  # ===== LoRA 扫描配置（v1 不支持运行时 LoRA 切换，目录留空） =====
+  loras:
+    scan_dir: music/minimax_music3/loras/
