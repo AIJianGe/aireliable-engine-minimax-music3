@@ -46,14 +46,20 @@ SCHEMES = ("full", "balanced", "lowvram")
 # 是模型原生支持的段落标签，因此纯音乐模式传该标签占位，而非空字符串。
 INSTRUMENTAL_LYRICS = "[Instrumental]"
 
-# 自动选档阈值（总显存 GB）：≥24 full / ≥16 balanced / 其余 lowvram
-_SCHEME_MIN_VRAM_GB = {"full": 24.0, "balanced": 16.0, "lowvram": 0.0}
+# 自动选档阈值（总显存 GB）：≥24 full / ≥20 balanced / 其余 lowvram
+# 依据：balanced 为组件级 offload，最大单组件 language_model 的 fp16 权重即 15.99GiB
+#（T104 实测：48G 卡强制 balanced 峰值 alloc 22.77GB / reserved 24.17GB；
+#  diffusers AutoOffloadStrategy 默认预留 3GB 余量），16GB 卡放不下该组件会被 OOM，
+#  故 16GB 及以下改走 lowvram（对 language_model 逐层分组流式，实测 reserved 9.56GB）。
+_SCHEME_MIN_VRAM_GB = {"full": 24.0, "balanced": 20.0, "lowvram": 0.0}
 
-# 各档位建议单首时长上限（秒）；lowvram 为阶段 3 保守值，待 12G 真机实测后校准
+# 各档位建议单首时长上限（秒）
+# 依据 T104 实测（RTX 8000 强制档位）：full RTF≈8.0、balanced RTF≈8.6、
+# lowvram RTF≈55（逐层 PCIe 流式，10 倍于 full），故 lowvram 收紧到 60s（≈55 分钟/首）。
 SCHEME_MAX_DURATION_SECONDS = {
     "full": 300.0,
     "balanced": 300.0,
-    "lowvram": 120.0,
+    "lowvram": 60.0,
 }
 
 # 设备策略合法取值（平台注入 AIRELIABLE_DEVICE_POLICY）
@@ -154,8 +160,8 @@ class MiniMaxMusic3Wrapper:
             return "lowvram"
         total_gb = self._detect_total_vram_gb()
         if total_gb is None:
-            logger.warning("显存探测失败，保守选择 balanced 档")
-            return "balanced"
+            logger.warning("显存探测失败，保守选择 lowvram 档")
+            return "lowvram"
         if total_gb >= _SCHEME_MIN_VRAM_GB["full"]:
             return "full"
         if total_gb >= _SCHEME_MIN_VRAM_GB["balanced"]:

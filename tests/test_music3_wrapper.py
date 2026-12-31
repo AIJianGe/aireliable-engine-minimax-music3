@@ -31,13 +31,20 @@ class TestSchemeResolution:
 
     @pytest.mark.parametrize(
         "vram,expected",
-        [(48.0, "full"), (24.0, "full"), (16.0, "balanced"), (12.0, "lowvram"), (8.0, "lowvram")],
+        # balanced 需 ≥20GB：最大单组件 language_model fp16 即 15.99GiB（16GB 卡会 OOM）
+        [(48.0, "full"), (24.0, "full"), (20.0, "balanced"), (16.0, "lowvram"), (12.0, "lowvram"), (8.0, "lowvram")],
     )
     def test_auto_by_total_vram(self, tmp_path: Path, monkeypatch, vram, expected):
         w = _make_wrapper(tmp_path)
         w._device = "cuda:0"
         monkeypatch.setattr(w, "_detect_total_vram_gb", lambda: vram)
         assert w._resolve_scheme("auto") == expected
+
+    def test_detect_failure_falls_back_lowvram(self, tmp_path: Path, monkeypatch):
+        w = _make_wrapper(tmp_path)
+        w._device = "cuda:0"
+        monkeypatch.setattr(w, "_detect_total_vram_gb", lambda: None)
+        assert w._resolve_scheme("auto") == "lowvram"
 
     def test_explicit_scheme_honoured(self, tmp_path: Path):
         w = _make_wrapper(tmp_path)
@@ -57,7 +64,7 @@ class TestSchemeResolution:
     def test_duration_limits(self):
         assert SCHEME_MAX_DURATION_SECONDS["full"] == 300.0
         assert SCHEME_MAX_DURATION_SECONDS["balanced"] == 300.0
-        assert SCHEME_MAX_DURATION_SECONDS["lowvram"] == 120.0
+        assert SCHEME_MAX_DURATION_SECONDS["lowvram"] == 60.0
 
 
 class TestStateAndErrors:

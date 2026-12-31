@@ -49,8 +49,11 @@ logger = logging.getLogger(__name__)
 
 
 # ===== 生成耗时预估（用于 SSE 进度估算；RTF = 生成耗时 / 音频时长）=====
-# 依据 T104-0.2 本机实测：48G fp16 full 档 RTF≈7；balanced/lowvram 为估计值
-_SCHEME_RTF_ESTIMATE = {"full": 7.5, "balanced": 10.0, "lowvram": 14.0}
+# 依据 T104 实测（RTX 8000 强制档位，见 ANALYSIS-TASKS/104-.../scheme_bench.py）：
+#   full RTF≈8.0（30s 歌 210.9s、60s 歌约 400s）；balanced RTF≈8.6（15s 歌 129.6s，48G 未触发 offload）；
+#   lowvram RTF≈55.4（15s 歌 830.5s，language_model 逐层 PCIe 流式）。
+# balanced 在 20–23GB 卡上会真正触发组件级 offload，耗时约为此估计的 1.2–1.5 倍。
+_SCHEME_RTF_ESTIMATE = {"full": 8.0, "balanced": 10.0, "lowvram": 55.0}
 
 
 # ===== 音乐能力声明扩展 =====

@@ -172,7 +172,7 @@
           <button class="quick-btn" data-duration="180">180s</button>
           <button class="quick-btn" data-duration="300">300s</button>
         </div>
-        <span class="hint" id="duration-hint">满血显存档最长 300s；lowvram 档建议 ≤120s</span>
+        <span class="hint" id="duration-hint">满血显存档最长 300s；lowvram 档单首上限 60s</span>
       </div>
 
       <div class="field-row">
@@ -202,8 +202,8 @@
           <select id="scheme-select">
             <option value="auto">自动（按显存）</option>
             <option value="full">full · ≥24GB 常驻</option>
-            <option value="balanced">balanced · 16GB 卸载</option>
-            <option value="lowvram">lowvram · 12GB 低显存</option>
+            <option value="balanced">balanced · ≥20GB 组件卸载</option>
+            <option value="lowvram">lowvram · ≤16GB 逐层流式</option>
           </select>
         </div>
         <div class="field">

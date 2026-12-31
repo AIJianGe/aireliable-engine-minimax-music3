@@ -66,7 +66,7 @@ class MusicInputs(BaseModel):
         DEFAULT_DURATION_SECONDS,
         ge=DURATION_MIN_SECONDS,
         le=DURATION_MAX_SECONDS,
-        description="目标时长（秒，15–300；lowvram 档建议 ≤120）",
+        description="目标时长（秒，15–300；lowvram 档上限 60）",
     )
     instrumental: bool = Field(
         False,
@@ -93,7 +93,7 @@ class MusicInputs(BaseModel):
     )
     scheme: Literal["auto", "full", "balanced", "lowvram"] = Field(
         "auto",
-        description="显存档位：auto（按显存自动）/ full（≥24GB）/ balanced（16GB）/ lowvram（12GB）",
+        description="显存档位：auto（按显存自动）/ full（≥24GB 常驻）/ balanced（≥20GB 组件级卸载）/ lowvram（≤16GB，逐层流式）",
     )
 
 

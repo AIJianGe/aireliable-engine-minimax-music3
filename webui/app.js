@@ -29,7 +29,7 @@ const STAGE_TEXT = {
 };
 
 const MODE_CN = { text_to_song: "歌曲", instrumental: "纯音乐" };
-const SCHEME_CN = { full: "full 常驻", balanced: "balanced 卸载", lowvram: "lowvram 低显存", auto: "自动" };
+const SCHEME_CN = { full: "full 常驻", balanced: "balanced 组件卸载", lowvram: "lowvram 逐层流式", auto: "自动" };
 
 // ============================================================
 // 初始化
@@ -219,12 +219,12 @@ function updateSchemeDurationLimit() {
   const slider = $("duration-slider");
   const hint = $("duration-hint");
   if (scheme === "lowvram") {
-    slider.max = "120";
-    if (parseInt(slider.value, 10) > 120) slider.value = "120";
-    hint.textContent = "lowvram 档建议单首 ≤120s（超出会被引擎拒绝）";
+    slider.max = "60";
+    if (parseInt(slider.value, 10) > 60) slider.value = "60";
+    hint.textContent = "lowvram 档单首上限 60s（逐层流式约 55 倍时长，超出会被引擎拒绝）";
   } else {
     slider.max = "300";
-    hint.textContent = "满血显存档最长 300s；lowvram 档建议 ≤120s";
+    hint.textContent = "满血显存档最长 300s；lowvram 档单首上限 60s";
   }
   slider.dispatchEvent(new Event("input"));
 }
@@ -355,8 +355,8 @@ function validateBeforeGenerate(inputs) {
     const tokens = estimateTokens(inputs.lyrics);
     if (tokens > 5000) return `歌词过长（约 ${tokens} token，上限 5000 token）`;
   }
-  if (inputs.scheme === "lowvram" && inputs.duration_seconds > 120) {
-    return "lowvram 档单首时长不能超过 120 秒";
+  if (inputs.scheme === "lowvram" && inputs.duration_seconds > 60) {
+    return "lowvram 档单首时长不能超过 60 秒";
   }
   return "";
 }

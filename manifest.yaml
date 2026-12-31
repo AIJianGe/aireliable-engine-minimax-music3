@@ -7,7 +7,7 @@
 # - 仅下载 diffusers 组件表引用的 23 个文件（26.56GB），
 #   整仓其余 qwen_7B/ 与 flowmatching_vae.pth / dav.pth 不下载
 #   （清单依据见 ANALYSIS-TASKS/104-.../hf_file_manifest.md）
-# - 三档显存方案：full（≥24GB 常驻）/ balanced（16GB offload）/ lowvram（12GB group offload）
+# - 三档显存方案：full（≥24GB 常驻）/ balanced（≥20GB 组件 offload）/ lowvram（≤16GB 逐层流式）
 # - 许可：权重为《MiniMax-Music3 Community License》（商业界面须展示 “MiniMax-Music3”）
 #
 # 字段规范详见 PR/development-guide.md §30 manifest.yaml v0.2 规范
@@ -118,11 +118,11 @@ env_config:
         min_vram_gb: 24
       L1:
         name: "组件级 CPU offload（balanced 档）"
-        description: "大组件按需搬入 GPU，适配 16GB 显存"
-        min_vram_gb: 16
+        description: "大组件按需搬入 GPU，适配 ≥20GB 显存（最大单组件 language_model fp16 占 15.99GiB，16GB 卡放不下）"
+        min_vram_gb: 20
       L2:
         name: "分组 / 逐层卸载（lowvram 档）"
-        description: "language_model 等大组件组级卸载，适配 12GB 显存，速度明显变慢"
+        description: "组件级 offload + language_model 逐层流式卸载，适配 ≤16GB（含 12GB 卡）；实测峰值 reserved 9.56GB，速度约为 full 的 1/7"
         min_vram_gb: 12
 
 # ============================================================
@@ -166,28 +166,28 @@ models:
       uv_env: envs/music-minimax3
       ram_required_gb: 32
       disk_required_gb: 26.6
-      low_vram_note: "≥24GB 可全精度常驻；16GB 需 CPU offload（balanced）；12GB 需 group offload（lowvram，速度明显变慢，建议较短时长）"
+      low_vram_note: "≥24GB 可全精度常驻；≥20GB 可用组件级 offload（balanced）；≤16GB 走 lowvram（language_model 逐层流式，实测峰值显存 9.56GB、RTF≈55，单首上限 60s）"
       description: "MiniMax-Music3 完整权重（44.1kHz 立体声，最长 5 分钟）"
 
   # ===== 方案列表（三档显存，与 variant.schemes 双向关联） =====
   schemes:
     - id: full
       name: 全精度常驻档（推荐，≥24GB）
-      description: "fp16 全组件常驻 GPU（Turing sm_75 用 fp16，Ampere+ 可用 bf16）。RTX 8000 48G 实测 30s 歌约 3.5 分钟（RTF≈7）、峰值显存约 22.8GB；最长 5 分钟"
+      description: "fp16 全组件常驻 GPU（Turing sm_75 用 fp16，Ampere+ 可用 bf16）。RTX 8000 48G 实测 30s 歌约 3.5 分钟（RTF≈8.0）、峰值 alloc 22.8GB / reserved 24.6GB；最长 5 分钟"
       vram_required: 24GB
       precision: fp16
       model_repo: MiniMaxAI/MiniMax-Music3
       model_subdir: base
     - id: balanced
-      name: 16GB 卸载档
-      description: "启用组件级 CPU offload（accelerate），面向 16GB 显存（RTX 4060 Ti 16G）；速度低于 full 档，生成时长建议 60–120s"
-      vram_required: 16GB
+      name: 组件级卸载档（≥20GB）
+      description: "启用组件级 CPU offload（diffusers ComponentsManager，默认预留 3GB 余量）。RTX 8000 48G 强制实测 15s 歌 129.6s（RTF≈8.6，48G 未触发真正卸载）、峰值 alloc 22.77GB / reserved 24.17GB；因最大单组件 language_model fp16 即 15.99GiB，16GB 卡会 OOM，自动档阈值定为 ≥20GB"
+      vram_required: 20GB
       precision: fp16_offload
       model_repo: MiniMaxAI/MiniMax-Music3
       model_subdir: base
     - id: lowvram
-      name: 12GB 低显存档
-      description: "language_model 组级/逐层卸载，面向 12GB 显存（RTX 3060 Ti 12G）；速度明显变慢，建议仅生成较短时长（60s 以内，实测见阶段 0/7）"
+      name: 逐层流式低显存档（≤16GB，含 12GB）
+      description: "组件级 offload + language_model apply_group_offloading(leaf_level, use_stream=True)。RTX 8000 48G 强制实测：加载 84.7s，15s 歌 830.5s（RTF≈55.4），峰值 alloc 6.78GB / reserved 9.56GB，进程 RSS 峰值 39.6GB；单首上限 60s（≈55 分钟/首）。真实 12GB/16GB 卡待真机复核"
       vram_required: 12GB
       precision: fp16_group_offload
       model_repo: MiniMaxAI/MiniMax-Music3
