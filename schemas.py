@@ -102,7 +102,7 @@ class MusicCapability(BaseModel):
 
     name: str = Field(..., description="变体名（如 MiniMax/MiniMax-Music3）")
     alias: str = Field(..., description="显示名（如 MiniMax-Music3）")
-    precision: str = Field("fp16", description="精度")
+    precision: str = Field("bf16", description="精度")
     vram_required: int = Field(0, description="显存需求（MB）")
     sample_rate: int = Field(44100, description="输出采样率（Hz）")
     max_duration_seconds: int = Field(300, description="单首最长时长（秒）")

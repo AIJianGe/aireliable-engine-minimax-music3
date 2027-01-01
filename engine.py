@@ -387,7 +387,10 @@ class MiniMaxMusic3Engine(CustomEngine):
 
         # ----- 8. 推理生成（线程池 + 心跳进度估算）-----
         mode = "instrumental" if effective_instrumental else "text_to_song"
-        rtf_est = _SCHEME_RTF_ESTIMATE.get(scheme_now, 10.0)
+        # bf16 模拟内核（如 Turing）会拖慢生成，按 wrapper 实测系数修正进度估算
+        rtf_est = _SCHEME_RTF_ESTIMATE.get(scheme_now, 10.0) * float(
+            getattr(self.wrapper, "dtype_speed_penalty", 1.0) or 1.0
+        )
         est_total = max(10.0, inputs.duration_seconds * rtf_est * inputs.num_outputs)
         gen_start = time.time()
         stop_heartbeat = asyncio.Event()

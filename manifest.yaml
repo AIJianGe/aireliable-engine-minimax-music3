@@ -99,7 +99,7 @@ env_config:
     - cu126
     - cu128
   requires_python: '>=3.10,<3.13'
-  notes: 'MiniMax Music 3 基于 torch + diffusers ModularPipeline 执行 GPU 音乐生成推理；Turing sm_75 需 fp16（torch wheel 须含 sm_75 kernel）'
+  notes: 'MiniMax Music 3 基于 torch + diffusers ModularPipeline 执行 GPU 音乐生成推理；CUDA 默认 bf16（上游要求，Qwen3 底座 fp16 会溢出产生 NaN 静音）；Turing sm_75 bf16 走模拟内核（实测 RTF 约慢 2.7 倍），可用 AIRELIABLE_MUSIC3_DTYPE 覆盖'
   # v0.2.12+ 引擎推荐版本组合：切换 torch 时优先使用此组合
   recommended_versions:
     torch: '2.11.0'
@@ -118,7 +118,7 @@ env_config:
         min_vram_gb: 24
       L1:
         name: "组件级 CPU offload（balanced 档）"
-        description: "大组件按需搬入 GPU，适配 ≥20GB 显存（最大单组件 language_model fp16 占 15.99GiB，16GB 卡放不下）"
+        description: "大组件按需搬入 GPU，适配 ≥20GB 显存（最大单组件 language_model bf16 占 15.99GiB，16GB 卡放不下）"
         min_vram_gb: 20
       L2:
         name: "分组 / 逐层卸载（lowvram 档）"
@@ -156,7 +156,7 @@ models:
     - name: MiniMax/MiniMax-Music3
       alias: MiniMax-Music3
       base_model: MiniMax-Music3
-      precision: fp16
+      precision: bf16
       loader: diffusers
       vram_required: 24GB
       path: music/minimax_music3/base
@@ -173,23 +173,23 @@ models:
   schemes:
     - id: full
       name: 全精度常驻档（推荐，≥24GB）
-      description: "fp16 全组件常驻 GPU（Turing sm_75 用 fp16，Ampere+ 可用 bf16）。RTX 8000 48G 实测 30s 歌约 3.5 分钟（RTF≈8.0）、峰值 alloc 22.8GB / reserved 24.6GB；最长 5 分钟"
+      description: "bf16 全组件常驻 GPU（上游要求 bf16；fp16 会溢出产生 NaN 静音，已禁用为默认）。RTX 8000 48G Turing bf16 模拟内核实测 15s 歌 327s（RTF≈21.8），原生 bf16 卡（Ampere+）预计 RTF≈8；峰值 alloc 22.96GB / reserved 24.27GB；最长 5 分钟"
       vram_required: 24GB
-      precision: fp16
+      precision: bf16
       model_repo: MiniMaxAI/MiniMax-Music3
       model_subdir: base
     - id: balanced
       name: 组件级卸载档（≥20GB）
-      description: "启用组件级 CPU offload（diffusers ComponentsManager，默认预留 3GB 余量）。RTX 8000 48G 强制实测 15s 歌 129.6s（RTF≈8.6，48G 未触发真正卸载）、峰值 alloc 22.77GB / reserved 24.17GB；因最大单组件 language_model fp16 即 15.99GiB，16GB 卡会 OOM，自动档阈值定为 ≥20GB"
+      description: "启用组件级 CPU offload（diffusers ComponentsManager，默认预留 3GB 余量）。RTX 8000 48G 强制实测 15s 歌 129.6s（RTF≈8.6，48G 未触发真正卸载；此为 fp16 时期实测，bf16 下需复测）、峰值 alloc 22.77GB / reserved 24.17GB；因最大单组件 language_model bf16 即 15.99GiB，16GB 卡会 OOM，自动档阈值定为 ≥20GB"
       vram_required: 20GB
-      precision: fp16_offload
+      precision: bf16_offload
       model_repo: MiniMaxAI/MiniMax-Music3
       model_subdir: base
     - id: lowvram
       name: 逐层流式低显存档（≤16GB，含 12GB）
-      description: "组件级 offload + language_model apply_group_offloading(leaf_level, use_stream=True)。RTX 8000 48G 强制实测：加载 84.7s，15s 歌 830.5s（RTF≈55.4），峰值 alloc 6.78GB / reserved 9.56GB，进程 RSS 峰值 39.6GB；单首上限 60s（≈55 分钟/首）。真实 12GB/16GB 卡待真机复核"
+      description: "组件级 offload + language_model apply_group_offloading(leaf_level, use_stream=True)。RTX 8000 48G 强制实测：加载 84.7s，15s 歌 830.5s（RTF≈55.4；此为 fp16 时期实测，bf16 下需复测），峰值 alloc 6.78GB / reserved 9.56GB，进程 RSS 峰值 39.6GB；单首上限 60s（≈55 分钟/首）。真实 12GB/16GB 卡待真机复核"
       vram_required: 12GB
-      precision: fp16_group_offload
+      precision: bf16_group_offload
       model_repo: MiniMaxAI/MiniMax-Music3
       model_subdir: base
 

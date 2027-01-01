@@ -92,6 +92,7 @@ class MiniMaxMusic3Wrapper:
             self._device = "cpu"
         self._device_name: str = _sdk_get_device_name(self._device)
         self._dtype: Any = None
+        self.dtype_speed_penalty: float = 1.0
 
     # ============ 属性 ============
 
@@ -169,20 +170,26 @@ class MiniMaxMusic3Wrapper:
         return "lowvram"
 
     def _resolve_dtype(self, device: str) -> Any:
-        """解析权重 dtype（默认 fp16；Turing 无原生 bf16，bf16 需显式开启）。"""
+        """解析权重 dtype。
+
+        上游（diffusers 示例 / vllm.cpp loader）均按 **bf16** 设计：Global LLM 为
+        Qwen3-8B 底座，官方明确要求 bf16；fp16 推理会 logits 溢出 → NaN → 输出
+        全静音（2027-01-01 实测：所有 fp16 产物采样值恒为 -32768）。
+        torch 2.11 在 Turing（sm_75）上 bf16 基础算子可用（部分内核走模拟，稍慢），
+        故 CUDA 默认 bf16；可用 AIRELIABLE_MUSIC3_DTYPE=fp32/fp16/bf16 显式覆盖。
+        """
         import torch
 
         env_dtype = (os.environ.get("AIRELIABLE_MUSIC3_DTYPE", "") or "").strip().lower()
         if not device.startswith("cuda"):
             return torch.float32
-        if env_dtype == "bf16":
+        if env_dtype in ("bf16", "fp32", "fp16"):
+            dtype = {"bf16": torch.bfloat16, "fp32": torch.float32, "fp16": torch.float16}[env_dtype]
             cc = _sdk_compute_capability(device)
-            if cc and cc[0] < 8:
-                logger.warning("设备 compute capability=%s 无原生 bf16，仍按显式设置使用 bf16", cc)
-            return torch.bfloat16
-        if env_dtype == "fp32":
-            return torch.float32
-        return torch.float16
+            if dtype == torch.bfloat16 and cc and cc[0] < 8:
+                logger.warning("设备 compute capability=%s 无原生 bf16 内核（走模拟路径，速度略慢），仍按显式设置使用 bf16", cc)
+            return dtype
+        return torch.bfloat16
 
     # ============ 加载 / 卸载 ============
 
@@ -223,6 +230,9 @@ class MiniMaxMusic3Wrapper:
             self._device_name = _sdk_get_device_name(resolved_device)
             resolved_scheme = self._resolve_scheme(scheme or getattr(self.config, "scheme", "auto"))
             dtype = self._resolve_dtype(resolved_device)
+            # Turing 等无原生 bf16 内核的卡走模拟路径，实测 RTF 约为原生 fp16 的 2.7 倍
+            cc = _sdk_compute_capability(resolved_device)
+            self.dtype_speed_penalty = 2.7 if (dtype == torch.bfloat16 and cc and cc[0] < 8) else 1.0
 
             logger.info(
                 "加载 MiniMax Music 3: name=%s, path=%s, device=%s(%s), scheme=%s, dtype=%s",
@@ -323,6 +333,7 @@ class MiniMaxMusic3Wrapper:
         self._loaded_variant_path = None
         self._loaded_scheme = None
         self._dtype = None
+        self.dtype_speed_penalty = 1.0
         self._tokenizer = None
 
         gc.collect()
@@ -405,6 +416,14 @@ class MiniMaxMusic3Wrapper:
                 raise RuntimeError(f"MiniMax Music 3 推理失败: {e}") from e
 
             audio_np = _to_numpy(audio)
+            # NaN/Inf 会让 PCM_16 全部变成 -32768（全静音），在落盘前拦截并给出明确错误
+            if not np.isfinite(audio_np).all():
+                n_nan = int(np.isnan(audio_np).sum())
+                raise RuntimeError(
+                    f"MiniMax Music 3 输出包含非有限值（NaN {n_nan}/{audio_np.size}），"
+                    "通常为权重 dtype 与模型不匹配（需 bf16，fp16 会溢出）。"
+                    "请检查 AIRELIABLE_MUSIC3_DTYPE 设置或升级运行环境。"
+                )
             sr = int(getattr(self._pipe, "sampling_rate", self._sample_rate) or self._sample_rate)
             logger.info(
                 "音乐生成完成: shape=%s, sr=%d, elapsed=%.1fs",
