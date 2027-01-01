@@ -17,7 +17,7 @@
 # ===== v0.1 必需字段 =====
 engine_id: minimax_music3_7b3e9d21
 engine_name: MiniMax Music 3
-engine_version: 1.0.1
+engine_version: 1.0.2
 aireliable_compat: ">=0.0.16"
 uv_env_name: music-minimax3
 export_mode: source

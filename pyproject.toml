@@ -1,6 +1,6 @@
 [project]
 name = "minimax-music3-engine"
-version = "1.0.1"
+version = "1.0.2"
 description = "AIReliable MiniMax Music 3 音乐生成引擎（integrated 范式）"
 requires-python = ">=3.10,<3.13"
 dependencies = []
